@@ -2,15 +2,29 @@
 
 ## Separation
 
-VEXORA AI is its own service. VEXORA Bot and VEXORA Security are clients, not parts of the model runtime. They authenticate with different API keys. Conversation history is not shared between clients in this initial version.
+VEXORA AI is an independent service. VEXORA Bot and VEXORA Security are separate clients with different API keys and different system instructions. Their conversations are never shared. The Discord-specific profile is applied only to requests authenticated as `bot`; Security does not inherit Discord server rules or tone settings.
 
 ## Components
 
 1. Client application — a local web/mobile interface or an approved VEXORA client.
-2. VEXORA AI API — validates client identity and forwards requests to the configured model adapter.
+2. VEXORA AI API — authenticates the client, builds its client-specific prompt, and maintains short-lived conversation context.
 3. Local inference runtime — a replaceable, self-hosted engine. It is not bundled into this API process.
 
-The first adapter targets a locally hosted OpenAI-compatible endpoint. This allows the model runtime to be replaced without rewriting client authentication.
+The adapter targets a locally hosted OpenAI-compatible endpoint. The model can be replaced without rewriting the Bot integration.
+
+## Discord Bot foundation
+
+For a Discord request, the Bot should send:
+- `tenant_id`: Discord server (guild) ID
+- `user_id`: Discord user ID
+- `conversation_id`: a stable ID for the chat/thread/session
+- `settings`: trusted settings loaded from the server's admin configuration
+
+The API scopes recent conversation context by **client + server + user + conversation**. This prevents one server or user from receiving another's chat history. Context is held in process memory only, is lost on restart, and is not shared across multiple API workers. It is not a permanent memory feature.
+
+Bot profile options currently include language (German/English), response style (friendly/concise/formal), display name, and server rules. Server rules must be configured by a server administrator through permission-checked Bot commands or a trusted dashboard. The Bot must never copy arbitrary user message text into the `server_rules` field. The AI can explain or suggest moderation actions, but the Discord Bot must separately check permissions and execute actions; the model cannot kick, ban, assign roles, or change server settings by itself.
+
+For public use across many Discord servers, the Bot must validate that the guild is authorized, apply per-server/per-user quotas, rate-limit requests, and store each server's settings in a protected database. Those Discord-side controls are not yet implemented by this API foundation. Do not expose the API key to Discord users or put it in a public repository.
 
 ## Android-first path
 
