@@ -50,3 +50,11 @@ Keep prompts, authentication, API routes, and configuration independent of model
 - Add TLS, gateway authentication, request quotas, audit logging, and network-level protection before remote deployment.
 - No arbitrary tool execution, shell access, camera access, or physical-device control is implemented.
 - Do not send sensitive medical or personal data to a public channel. This is not a medical diagnostic system.
+
+## Hidden heartbreak support mode
+
+The Bot client may receive a private UI hint named `ui_mode` in the `/v1/chat` response. When the user describes a breakup or heartbreak, the API can return `heartbreak`; the mode is scoped to the current Bot server/user/conversation and is not a slash command, help entry, or user-facing setting. A user can leave it by clearly changing the topic or asking to return to the normal chat.
+
+In this mode, the assistant should respond with calm, age-appropriate empathy, listen without judgment, avoid pressure or false promises, and offer one gentle next step or question. It must not claim to be a therapist. The Security client never receives this Bot-specific mode.
+
+The API only supplies the `ui_mode` signal. Broken-heart visuals and animation must be implemented by the trusted Bot/web/mobile interface that consumes this field; they are not rendered by the API itself. Keep animation subtle and non-intrusive, and do not display the mode publicly in Discord.
