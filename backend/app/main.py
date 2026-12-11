@@ -114,23 +114,25 @@ def build_system_prompt(client: str, settings: BotSettings | None) -> str:
 
 
 _HEARTBREAK_PATTERNS = (
-    r"\bschluss gemacht\b",
-    r"\bhat mich verlassen\b",
-    r"\bhat mit mir schluss\b",
-    r"\bwir haben uns getrennt\b",
-    r"\beine? trennung\b",
-    r"\beine? beziehung beendet\b",
-    r"\bherz gebrochen\b",
-    r"\bliebeskummer\b",
-    r"\bbroken[- ]heart\b",
-    r"\bwe broke up\b",
-    r"\bthey broke up with me\b",
+    r"\bschluss gemacht\b", r"\bhat mich verlassen\b", r"\bhat mit mir schluss\b",
+    r"\bwir haben uns getrennt\b", r"\btrennung\b", r"\bbeziehung beendet\b",
+    r"\bherz gebrochen\b", r"\bliebeskummer\b", r"\bbroken[- ]heart\b",
+    r"\bwe broke up\b", r"\bthey broke up with me\b",
 )
 _HEARTBREAK_RESET = (
     "anderes thema", "neues thema", "normaler modus", "zurück zum normalen chat",
     "zurueck zum normalen chat", "heartbreak aus", "herzschmerz aus",
 )
 _ui_modes: dict[tuple[str, str, str, str], str] = {}
+_HEARTBREAK_CONTEXT_PROMPT = (
+    "The current conversation has been identified as being about a breakup or heartbreak. "
+    "Keep responding with gentle, age-appropriate empathy while the user's messages remain "
+    "connected to this situation, even if they use indirect wording, pronouns, slang, typos, "
+    "or describe feelings and events without saying 'breakup'. Understand meaning from the "
+    "recent conversation, not just keywords. Do not repeatedly announce a mode. If the user "
+    "clearly changes to an unrelated subject, answer normally. Never assume every sad message "
+    "is about a breakup."
+)
 
 
 def detect_heartbreak_mode(client: str, payload: ChatRequest) -> str:
@@ -145,12 +147,19 @@ def detect_heartbreak_mode(client: str, payload: ChatRequest) -> str:
             _ui_modes.pop(key, None)
         return "normal"
     import re
-    detected = any(re.search(pattern, message) for pattern in _HEARTBREAK_PATTERNS)
+    direct_signal = any(re.search(pattern, message) for pattern in _HEARTBREAK_PATTERNS)
     if key is not None:
-        if detected:
+        if direct_signal:
             _ui_modes[key] = "heartbreak"
         return _ui_modes.get(key, "normal")
-    return "heartbreak" if detected else "normal"
+    return "heartbreak" if direct_signal else "normal"
+
+
+def conversation_has_heartbreak_context(client: str, payload: ChatRequest) -> bool:
+    if client != "bot" or not (payload.tenant_id and payload.user_id and payload.conversation_id):
+        return False
+    key = (client, payload.tenant_id, payload.user_id, payload.conversation_id)
+    return _ui_modes.get(key) == "heartbreak"
 
 
 def history_for(client: str, payload: ChatRequest) -> deque[dict[str, str]] | None:
@@ -179,6 +188,8 @@ async def chat(payload: ChatRequest, client: str = Depends(authenticate)) -> Cha
     ]
     if history is not None:
         messages.extend(history)
+    if conversation_has_heartbreak_context(client, payload):
+        messages.append({"role": "system", "content": _HEARTBREAK_CONTEXT_PROMPT})
     messages.append({"role": "user", "content": payload.message})
 
     body = {
