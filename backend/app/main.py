@@ -254,8 +254,7 @@ async def chat(payload: ChatRequest, client: str = Depends(authenticate)) -> Cha
         return ChatResponse(client=client, response=json.dumps(export, ensure_ascii=False, indent=2),
                             provider="training-export", ui_mode="normal")
 
-    if PROVIDER != "openai-compatible":
-        if client == "pwa" and scope is not None:
+    if client == "pwa" and scope is not None:
             _training_buffers[scope].append({"role": "user", "content": payload.message})
             learning_reply = teach(payload.message, scope)
             if learning_reply is None:
@@ -270,6 +269,8 @@ async def chat(payload: ChatRequest, client: str = Depends(authenticate)) -> Cha
                 provider="native-learning",
                 ui_mode="normal",
             )
+
+    if PROVIDER != "openai-compatible":
         raise HTTPException(
             status_code=503,
             detail="No local model provider is configured. The API is running, but inference is disabled.",
