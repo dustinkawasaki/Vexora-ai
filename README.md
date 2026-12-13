@@ -30,11 +30,13 @@ Set `VEXORA_PWA_PASSWORD` and `VEXORA_PWA_SESSION_SECRET` privately in the serve
 
 The PWA is served by FastAPI at `/app/`. A static GitHub Pages deployment alone is not enough for chat: the API and login must run on the same trusted HTTPS origin.
 
-## Chat and training
+## Native chat and learning
 
-Chat normally and teach VEXORA several things in one conversation. When the training round is finished, send exactly `/Ai` (one slash, capital A, lowercase i). VEXORA exports one JSON review package containing the conversation's user and assistant messages. The package is data, not executable code. Review it and extract only reusable, non-sensitive knowledge before adding it to trusted project files.
+The PWA uses VEXORA's own deterministic learning engine when no external model is selected. It does not call ChatGPT, Gemini, or another hosted AI model. Teach it in the chat with `Merke dir: Thema = Erklärung` (also accepts `Lerne:`, `Speichere:`, and `Wissen:`). Ask about the topic later; VEXORA retrieves matching saved facts. This first engine is a rule-based knowledge store, not a generative neural language model, so it answers only from facts it can retrieve and will say when it does not know.
 
-Training buffers are temporary, isolated by client, tenant, user, and conversation, limited to 200 messages, and lost when the server restarts. Do not include passwords, API keys, private personal details, or sensitive records.
+Facts are stored in SQLite at `VEXORA_KNOWLEDGE_DB` (default `data/vexora_knowledge.sqlite3`) and persist across backend restarts if the host keeps that file. Keep this database on persistent storage when deploying. The chat training buffer is still temporary and isolated by client, tenant, user, and conversation, with a limit of 200 messages.
+
+When the training round is finished, send exactly `/Ai` (one slash, capital A, lowercase i). VEXORA exports one JSON review package containing the conversation and the saved knowledge for review. The export is not executable code. Do not include passwords, API keys, private personal details, or sensitive records.
 
 ## API
 
