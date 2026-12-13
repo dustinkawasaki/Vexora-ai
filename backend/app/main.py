@@ -18,7 +18,7 @@ from pydantic import BaseModel, Field
 
 load_dotenv()
 
-app = FastAPI(title="VEXORA AI", version="0.2.0")
+app = FastAPI(title="VEXORA AI", version="0.3.0")
 
 CLIENT_KEYS = {
     "bot": os.getenv("VEXORA_BOT_API_KEY", ""),
@@ -252,6 +252,14 @@ async def chat(payload: ChatRequest, client: str = Depends(authenticate)) -> Cha
                             provider="training-export", ui_mode="normal")
 
     if PROVIDER != "openai-compatible":
+        if client == "pwa" and scope is not None:
+            _training_buffers[scope].append({"role": "user", "content": payload.message})
+            return ChatResponse(
+                client=client,
+                response="Deine Nachricht wurde in dieser Trainingsrunde gespeichert. Das lokale KI-Modell ist auf dem Server aber noch nicht eingerichtet, deshalb kann ich darauf noch nicht inhaltlich antworten. Sende /Ai, wenn du die gesammelten Inhalte exportieren möchtest.",
+                provider="training-capture",
+                ui_mode="normal",
+            )
         raise HTTPException(
             status_code=503,
             detail="No local model provider is configured. The API is running, but inference is disabled.",
