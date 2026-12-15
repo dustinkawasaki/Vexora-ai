@@ -35,6 +35,18 @@ def _connect() -> sqlite3.Connection:
             UNIQUE(client, tenant_id, user_id, subject)
         )"""
     )
+    connection.execute(
+        """CREATE TABLE IF NOT EXISTS training_messages (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            client TEXT NOT NULL,
+            tenant_id TEXT NOT NULL,
+            user_id TEXT NOT NULL,
+            conversation_id TEXT NOT NULL,
+            role TEXT NOT NULL CHECK(role IN ('user', 'assistant')),
+            content TEXT NOT NULL,
+            created_at INTEGER NOT NULL
+        )"""
+    )
     return connection
 
 
@@ -130,3 +142,47 @@ def list_facts(scope: tuple[str, str, str, str]) -> list[dict[str, str]]:
             (client, tenant_id, user_id),
         ).fetchall()
     return [{"subject": subject, "content": content} for subject, content in rows]
+
+
+def append_training_message(message: str, role: str, scope: tuple[str, str, str, str]) -> None:
+    """Persist one training turn, keeping only the newest 200 messages per conversation."""
+    if role not in {"user", "assistant"}:
+        raise ValueError("role must be user or assistant")
+    client, tenant_id, user_id, conversation_id = scope
+    with _connect() as db:
+        db.execute(
+            """INSERT INTO training_messages
+               (client, tenant_id, user_id, conversation_id, role, content, created_at)
+               VALUES (?, ?, ?, ?, ?, ?, ?)""",
+            (client, tenant_id, user_id, conversation_id, role, message[:4000], int(time.time())),
+        )
+        db.execute(
+            """DELETE FROM training_messages WHERE id IN (
+                 SELECT id FROM training_messages
+                 WHERE client=? AND tenant_id=? AND user_id=? AND conversation_id=?
+                 ORDER BY id DESC LIMIT -1 OFFSET 200
+               )""",
+            (client, tenant_id, user_id, conversation_id),
+        )
+
+
+def get_training_messages(scope: tuple[str, str, str, str]) -> list[dict[str, str]]:
+    client, tenant_id, user_id, conversation_id = scope
+    with _connect() as db:
+        rows = db.execute(
+            """SELECT role, content FROM training_messages
+               WHERE client=? AND tenant_id=? AND user_id=? AND conversation_id=?
+               ORDER BY id ASC""",
+            (client, tenant_id, user_id, conversation_id),
+        ).fetchall()
+    return [{"role": role, "content": content} for role, content in rows]
+
+
+def clear_training_messages(scope: tuple[str, str, str, str]) -> None:
+    client, tenant_id, user_id, conversation_id = scope
+    with _connect() as db:
+        db.execute(
+            """DELETE FROM training_messages
+               WHERE client=? AND tenant_id=? AND user_id=? AND conversation_id=?""",
+            (client, tenant_id, user_id, conversation_id),
+        )
