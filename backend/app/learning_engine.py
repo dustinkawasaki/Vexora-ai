@@ -157,6 +157,12 @@ def append_training_message(message: str, role: str, scope: tuple[str, str, str,
             (client, tenant_id, user_id, conversation_id, role, message[:4000], int(time.time())),
         )
         db.execute(
+            """DELETE FROM training_messages
+               WHERE client=? AND tenant_id=? AND user_id=? AND conversation_id=? AND created_at<?
+               """,
+            (client, tenant_id, user_id, conversation_id, int(time.time()) - 30 * 24 * 60 * 60),
+        )
+        db.execute(
             """DELETE FROM training_messages WHERE id IN (
                  SELECT id FROM training_messages
                  WHERE client=? AND tenant_id=? AND user_id=? AND conversation_id=?
@@ -171,9 +177,9 @@ def get_training_messages(scope: tuple[str, str, str, str]) -> list[dict[str, st
     with _connect() as db:
         rows = db.execute(
             """SELECT role, content FROM training_messages
-               WHERE client=? AND tenant_id=? AND user_id=? AND conversation_id=?
+               WHERE client=? AND tenant_id=? AND user_id=? AND conversation_id=? AND created_at>=?
                ORDER BY id ASC""",
-            (client, tenant_id, user_id, conversation_id),
+            (client, tenant_id, user_id, conversation_id, int(time.time()) - 30 * 24 * 60 * 60),
         ).fetchall()
     return [{"role": role, "content": content} for role, content in rows]
 
