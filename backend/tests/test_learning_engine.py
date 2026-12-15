@@ -56,5 +56,5 @@ class LearningEngineTests(unittest.TestCase):
         self.assertEqual(engine.get_training_messages(other), [])
 
 
-if "unittest" == "__main__":
+if __name__ == "__main__":
     unittest.main()
